@@ -446,13 +446,36 @@ body { background: radial-gradient(ellipse at 50% -10%, #12203d 0%, var(--bg) 60
 .popup.bad h2 { color: var(--bad); }
 .popup-body { overflow-y: auto; min-height: 0; padding: 14px 18px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .popup-body > * { flex-shrink: 0; margin: 0; }
-.popup .map { width: min(100%, clamp(110px, 24vh, 220px)); }
-.popup .story { font-size: 1.15rem; }
-.popup .delta { min-width: 72px; padding: 4px 10px; }
-.popup .score { font-size: 1.3rem; }
-.popup .lesson, .popup .other-option, .popup .crowd, .popup .wp-change { font-size: 0.9rem; }
 /* Outside the scrolling area, so continuing never needs a scroll. */
 .popup-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 18px 12px; border-top: 1px solid var(--line); }
 .popup-actions .big { min-height: 48px; padding: 8px 28px; font-size: 1.5rem; }
 @keyframes fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .popup-backdrop { animation: none; } }
+
+/* The result is told on the map: stamp, points and stat chips, with almost no text. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stage { position: relative; width: min(100%, clamp(220px, 56vh, 420px)); }
+.stage .map { width: 100%; }
+.stage .stamp { position: absolute; top: 50%; left: 50%; width: 46%; translate: -50% -50%; fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 10px #000); pointer-events: none; animation: stamp 1.3s 0.5s both; }
+.stamp.good { stroke: var(--good); }
+.stamp.bad { stroke: var(--bad); }
+.stamp.late { stroke: var(--warn); }
+.stage .score { position: absolute; top: 8px; left: 50%; translate: -50% 0; margin: 0; padding: 2px 14px; white-space: nowrap; border-radius: 999px; background: rgba(4, 8, 18, 0.85); color: var(--gold); font: 700 1.6rem 'Barlow Condensed', sans-serif; animation: rise 0.45s 1s both; }
+.stage .deltas { position: absolute; inset: auto 6px 8px; }
+.stage .delta { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 10px; animation-delay: calc(0.9s + var(--i, 0) * 180ms); }
+.delta i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: rgba(4, 8, 18, 0.85); color: var(--text); }
+.delta i svg { width: 18px; height: 18px; }
+.swing { display: flex; align-items: center; gap: 10px; width: min(100%, 420px); }
+.swing b { font: 700 1.5rem 'Barlow Condensed', sans-serif; }
+.swing em { font-style: normal; font-weight: 700; }
+.swing em.up { color: var(--good); }
+.swing em.down { color: var(--bad); }
+.swing-bar { flex: 1; height: 12px; border-radius: 6px; background: var(--bg); overflow: hidden; }
+.swing-bar > div { height: 100%; width: var(--to); background: var(--gold); animation: swing 0.9s 0.8s ease-in-out both; }
+.lessons { max-width: 640px; color: var(--muted); }
+.lessons summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.lessons ul { text-align: left; margin: 0; }
+@keyframes swing { from { width: var(--from); } to { width: var(--to); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes stamp { 0% { opacity: 0; transform: scale(2); } 25% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0.3; transform: scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .stage .stamp { animation: none; opacity: 0.6; } .stage .score, .swing-bar > div { animation: none; } .stage .delta { animation-delay: 0s; } }

@@ -51,8 +51,6 @@ export interface Ui {
   success: string;
   failure: string;
   winProbabilityChange: string;
-  otherOption: (id: string, value: string) => string;
-  crowd: (share: number, id: string) => string;
   points: (score: number) => string;
   bestCall: string;
   toFinalFight: string;
@@ -72,6 +70,7 @@ export interface Ui {
   dailyMode: string;
   freeMode: string;
   endReason: { decisive: string; 'time-limit': string; 'call-limit': string };
+  lessons: string;
   again: string;
   bonus: { speed: string; streak: string; win: string };
   nextRank: (points: number, title: string) => string;

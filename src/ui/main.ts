@@ -303,35 +303,46 @@ function showDecision(match: Match, daily: boolean): void {
   }, 80);
 }
 
+/** Stat changes as icon + number chips; the stat name stays available to screen readers. */
 function deltaList(record: DecisionRecord): string {
   const parts = (Object.keys(record.deltas) as StatKey[]).map((k, i) => {
     const d = record.deltas[k]!;
-    const text = k === 'gold' ? `${d >= 0 ? '+' : '−'}${(Math.abs(d) / 1000).toFixed(1)}k` : signed(d).replace('-', '−');
-    return `<span class="delta ${d >= 0 ? 'up' : 'down'}" style="--i:${i}">${text}<small>${t.stats[k]}</small></span>`;
+    const value = k === 'gold' ? `${d >= 0 ? '+' : '−'}${(Math.abs(d) / 1000).toFixed(1)}k` : signed(d).replace('-', '−');
+    return `<span class="delta ${d >= 0 ? 'up' : 'down'}" style="--i:${i}" role="img" aria-label="${t.stats[k]} ${value}" title="${t.stats[k]}"><i>${statIcon(k)}</i>${value}</span>`;
   });
   return parts.join('');
 }
 
+const VERDICT_MARKS = {
+  good: '<path d="M14 34l12 12 24-26"/>',
+  bad: '<path d="M18 18l28 28M46 18L18 46"/>',
+  late: '<circle cx="32" cy="32" r="22"/><path d="M32 19v14l10 7"/>',
+};
+
 function showOutcome(match: Match, record: DecisionRecord, finished: boolean, daily: boolean): void {
   const change = Math.round((record.winProbAfter - record.winProbBefore) * 100);
-  const crowd = recordCrowdPick(record.templateId, record.optionId);
-  const chosenShare = crowd.total ? Math.round((crowd[record.optionId] / crowd.total) * 100) : 0;
+  recordCrowdPick(record.templateId, record.optionId);
   const text = templateText(lang, record.templateId);
   const chosen = text[record.optionId];
+  const mark = record.timedOut ? 'late' : record.success ? 'good' : 'bad';
   const continueMatch = () => (finished ? showFinale(match, daily) : showDecision(match, daily));
   const popup = mountPopup('outcome', `
     <div class="popup-backdrop">
       <div class="popup outcome ${record.success ? 'good' : 'bad'}" role="dialog" aria-modal="true" aria-labelledby="verdict">
       <div class="popup-body">
-      ${renderMap(match.state, match.state.towers - (record.deltas.towers ?? 0), match.state.objectives - (record.deltas.objectives ?? 0))}
       <h2 id="verdict" class="verdict ${record.timedOut ? 'timeout' : ''}">${record.timedOut ? t.timedOut : record.success ? t.success : t.failure}</h2>
-      <p class="story">${esc(record.success ? chosen.success : chosen.failure)}</p>
-      <div class="deltas">${deltaList(record)}</div>
-      <p class="wp-change">${t.winProbabilityChange} ${pct(record.winProbBefore)} → <b>${pct(record.winProbAfter)}</b> (${signed(change)})</p>
-      <p class="other-option">${t.otherOption(record.otherOptionId, pct(record.otherEV))}</p>
-      <p class="crowd">${t.crowd(chosenShare, record.optionId)}</p>
-      <p class="score">${t.points(record.score)}${record.optimal ? ` · ${t.bestCall}` : ''}</p>
-      <p class="lesson">${esc(text.lesson)}</p>
+      <p class="sr-only">${esc(record.success ? chosen.success : chosen.failure)}</p>
+      <div class="stage">
+        ${renderMap(match.state, match.state.towers - (record.deltas.towers ?? 0), match.state.objectives - (record.deltas.objectives ?? 0))}
+        <svg class="stamp ${mark}" viewBox="0 0 64 64" aria-hidden="true">${VERDICT_MARKS[mark]}</svg>
+        <p class="score">${t.points(record.score)}${record.optimal ? ` <span role="img" aria-label="${t.bestCall}" title="${t.bestCall}">★</span>` : ''}</p>
+        <div class="deltas">${deltaList(record)}</div>
+      </div>
+      <div class="swing" role="img" aria-label="${t.winProbabilityChange} ${pct(record.winProbAfter)} (${signed(change)})">
+        <div class="swing-bar"><div style="--from:${pct(record.winProbBefore)};--to:${pct(record.winProbAfter)}"></div></div>
+        <b aria-hidden="true">${pct(record.winProbAfter)}</b>
+        <em class="${change >= 0 ? 'up' : 'down'}" aria-hidden="true">${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}</em>
+      </div>
       </div>
       <div class="popup-actions">
       <button id="next" class="big primary">${finished ? t.toFinalFight : t.nextDecision}</button>
@@ -400,6 +411,10 @@ function showSummary(match: Match, daily: boolean): void {
     .join('');
   const ticks = RANK_THRESHOLDS.map((_, i) => `<i style="left:${(i / (RANK_THRESHOLDS.length - 1)) * 100}%"></i>`).join('');
 
+  const lessons = [...new Set(history.map((r) => templateText(lang, r.templateId).lesson))]
+    .map((lesson) => `<li>${esc(lesson)}</li>`)
+    .join('');
+
   let initials = '';
   const updateInitials = () => {
     document.getElementById('initials-display')!.textContent = cleanInitials(initials);
@@ -448,6 +463,7 @@ function showSummary(match: Match, daily: boolean): void {
       <p>${t.callQuality}: <b>${pct(result.callQuality)}</b> ${t.bestCalls} · ${daily ? t.dailyMode : t.freeMode}</p>
       <p class="end-reason">${endReason}</p>
       <ul class="skills">${skills}</ul>
+      <details class="lessons"><summary>${t.lessons}</summary><ul>${lessons}</ul></details>
       <section class="initials-picker">
         <h2>${t.yourInitials}</h2>
         <div id="initials-display" class="initials-display">___</div>
