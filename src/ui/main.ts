@@ -67,7 +67,21 @@ function mountScreen(screen: Screen, html: string, onKeydown?: (event: KeyboardE
   screenKeyHandler = onKeydown;
   if (screenKeyHandler) document.addEventListener('keydown', screenKeyHandler);
   app.dataset.screen = screen;
+  window.scrollTo(0, 0);
   resetIdleTimer();
+}
+
+/** Opens a dialog over the current screen, which stays in place but stops reacting. */
+function mountPopup(screen: Screen, html: string, onKeydown: (event: KeyboardEvent) => void): HTMLElement {
+  clearTimers();
+  if (screenKeyHandler) document.removeEventListener('keydown', screenKeyHandler);
+  app.querySelector<HTMLElement>('.screen')?.setAttribute('inert', '');
+  app.insertAdjacentHTML('beforeend', html);
+  screenKeyHandler = onKeydown;
+  document.addEventListener('keydown', screenKeyHandler);
+  app.dataset.screen = screen;
+  resetIdleTimer();
+  return app.lastElementChild as HTMLElement;
 }
 
 function pct(value: number): string {
@@ -305,10 +319,12 @@ function showOutcome(match: Match, record: DecisionRecord, finished: boolean, da
   const text = templateText(lang, record.templateId);
   const chosen = text[record.optionId];
   const continueMatch = () => (finished ? showFinale(match, daily) : showDecision(match, daily));
-  mountScreen('outcome', `
-    <main class="screen outcome ${record.success ? 'good' : 'bad'}">
+  const popup = mountPopup('outcome', `
+    <div class="popup-backdrop">
+      <div class="popup outcome ${record.success ? 'good' : 'bad'}" role="dialog" aria-modal="true" aria-labelledby="verdict">
+      <div class="popup-body">
       ${renderMap(match.state, match.state.towers - (record.deltas.towers ?? 0), match.state.objectives - (record.deltas.objectives ?? 0))}
-      <h2 class="verdict ${record.timedOut ? 'timeout' : ''}">${record.timedOut ? t.timedOut : record.success ? t.success : t.failure}</h2>
+      <h2 id="verdict" class="verdict ${record.timedOut ? 'timeout' : ''}">${record.timedOut ? t.timedOut : record.success ? t.success : t.failure}</h2>
       <p class="story">${esc(record.success ? chosen.success : chosen.failure)}</p>
       <div class="deltas">${deltaList(record)}</div>
       <p class="wp-change">${t.winProbabilityChange} ${pct(record.winProbBefore)} → <b>${pct(record.winProbAfter)}</b> (${signed(change)})</p>
@@ -316,17 +332,23 @@ function showOutcome(match: Match, record: DecisionRecord, finished: boolean, da
       <p class="crowd">${t.crowd(chosenShare, record.optionId)}</p>
       <p class="score">${t.points(record.score)}${record.optimal ? ` · ${t.bestCall}` : ''}</p>
       <p class="lesson">${esc(text.lesson)}</p>
+      </div>
+      <div class="popup-actions">
       <button id="next" class="big primary">${finished ? t.toFinalFight : t.nextDecision}</button>
       <p class="keyboard-hint">${t.pressEnter}</p>
-    </main>`, (event) => {
-    if (event.key === 'Enter') {
+      </div>
+      </div>
+    </div>`, (event) => {
+    if (event.key === 'Enter' && !event.repeat) {
       event.preventDefault();
       continueMatch();
     }
   });
-  document.getElementById('next')!.onclick = continueMatch;
+  const next = document.getElementById('next')!;
+  next.onclick = continueMatch;
+  next.focus({ preventScroll: true });
   const optionLabel = TEMPLATES.find((t) => t.id === record.templateId)?.options.find((o) => o.id === record.optionId)?.label;
-  playMapEffect(app, mapEffectFor({ ...record, optionLabel }));
+  playMapEffect(popup, mapEffectFor({ ...record, optionLabel }));
 }
 
 /* ---------- Finale and summary ---------- */
