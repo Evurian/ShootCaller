@@ -61,10 +61,13 @@ const TITLES: Array<[number, string]> = [
   [1700, 'Caller legendario'],
 ];
 
+/** Position of the rank reached with this score, lowest first. */
+export function titleIndex(total: number): number {
+  return TITLES.reduce((index, [threshold], i) => (total >= threshold ? i : index), 0);
+}
+
 export function titleFor(total: number): string {
-  let title = TITLES[0]![1];
-  for (const [threshold, name] of TITLES) if (total >= threshold) title = name;
-  return title;
+  return TITLES[titleIndex(total)]![1];
 }
 
 export function finalResult(

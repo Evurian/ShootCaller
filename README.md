@@ -13,6 +13,10 @@ Unofficial fan project. Not affiliated with or endorsed by Riot Games or Cloud9.
 - **Balanced by simulation.** `npm run sim` plays thousands of matches with fixed, random, cautious, aggressive and expected-value-optimal policies to make sure no single strategy dominates.
 - **Booth-ready.** Attract mode with leaderboard, 8-second timer, large touch targets, auto-reset after idle, and a deterministic **daily challenge** seed.
 
+## Languages
+
+Spanish, English, Portuguese and French. The game follows the device language (English if unsupported), has a selector on the start screen, and accepts `?lang=en` to pin one. After 30 s idle it returns to the device language. Texts live in `src/i18n/`; Spanish is read from `src/data/templates.ts`.
+
 ## Run it
 
 Requires Node.js 20+.
