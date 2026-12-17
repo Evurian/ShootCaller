@@ -9,7 +9,7 @@ import {
   STAT_KEYS,
   winProbability,
 } from './state';
-import { decisionScore, finalResult, type FinalResult } from './scoring';
+import { scoreParts, finalResult, type FinalResult } from './scoring';
 import type { DecisionOption, DecisionRecord, DecisionTemplate, Effects, GameState, StatKey } from './types';
 import { BALANCE } from './balance';
 
@@ -183,7 +183,7 @@ export class Match {
 
     this.optimalStreak = optimal && !timedOut ? this.optimalStreak + 1 : 0;
     const effectiveTimeLeft = timedOut ? 0 : timeLeft;
-    const score = decisionScore(
+    const { score, speedBonus, streakBonus } = scoreParts(
       chosen === 0 ? evA : evB,
       chosen === 0 ? evB : evA,
       winProbBefore,
@@ -213,6 +213,8 @@ export class Match {
       winProbAfter,
       timeLeft: effectiveTimeLeft,
       score,
+      speedBonus,
+      streakBonus,
       outcomeText: failed ? option.failureText : option.successText,
       lesson: template.lesson,
       deltas,

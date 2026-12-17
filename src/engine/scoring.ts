@@ -26,19 +26,29 @@ export function streakMultiplier(optimalStreak: number): number {
   return 1 + Math.min(0.3, 0.1 * Math.floor(optimalStreak / 3));
 }
 
-export function decisionScore(
+export interface ScoreParts {
+  /** Final points of the call: base + speedBonus + streakBonus. */
+  score: number;
+  speedBonus: number;
+  streakBonus: number;
+}
+
+export function scoreParts(
   chosenEV: number,
   otherEV: number,
   winProbBefore: number,
   winProbAfter: number,
   timeLeft: number,
   optimalStreak: number,
-): number {
+): ScoreParts {
   const quality = qualityScore(chosenEV, otherEV) * BALANCE.scoring.qualityWeight;
   const outcome = baseScore(winProbBefore, winProbAfter) * BALANCE.scoring.outcomeWeight;
-  return Math.round(
-    (quality + outcome) * speedMultiplier(timeLeft) * streakMultiplier(optimalStreak),
-  );
+  const raw = quality + outcome;
+  const fast = raw * speedMultiplier(timeLeft);
+  const score = Math.round(fast * streakMultiplier(optimalStreak));
+  const base = Math.round(raw);
+  const speedBonus = Math.round(fast) - base;
+  return { score, speedBonus, streakBonus: score - base - speedBonus };
 }
 
 export interface FinalResult {
@@ -54,12 +64,15 @@ export interface FinalResult {
 
 const TITLES: Array<[number, string]> = [
   [0, 'Caller novato'],
-  [500, 'Caller de scrims'],
-  [800, 'Caller de escenario'],
-  [1100, 'Caller de playoffs'],
-  [1400, 'Caller de finales'],
-  [1700, 'Caller legendario'],
+  [550, 'Caller de scrims'],
+  [750, 'Caller de escenario'],
+  [900, 'Caller de playoffs'],
+  [1000, 'Caller de finales'],
+  [1080, 'Caller legendario'],
 ];
+
+/** Minimum score of each rank, lowest first. Calibrated against simulated matches. */
+export const RANK_THRESHOLDS: readonly number[] = TITLES.map(([threshold]) => threshold);
 
 /** Position of the rank reached with this score, lowest first. */
 export function titleIndex(total: number): number {

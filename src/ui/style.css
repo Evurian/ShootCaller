@@ -412,3 +412,26 @@ body { background: radial-gradient(ellipse at 50% -10%, #12203d 0%, var(--bg) 60
   .map-objective.claim { animation: objective-fade 0.4s 0.3s ease-out both; }
   .fx-ring, .fx-smoke { opacity: 0.5; }
 }
+
+/* ---------- End-of-match score count ---------- */
+.tally { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 560px; }
+.tally .total { color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1; }
+.tally ol, .tally ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.tally-calls li { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--line); opacity: 0.25; transform: scale(0.85); transition: opacity 0.15s, transform 0.15s; }
+.tally-calls li.on { opacity: 1; transform: scale(1); }
+.tally-calls li.best.on { border-color: var(--gold); background: rgba(246, 196, 69, 0.18); }
+.tally-calls li.other.on { border-color: var(--blue); }
+.tally-calls li.late.on { border-color: var(--red); }
+.tally-bonus li { padding: 4px 12px; border-radius: 999px; background: var(--panel); visibility: hidden; }
+.tally-bonus li.on { visibility: visible; animation: pop 0.35s ease-out; }
+.rank-bar { position: relative; width: 100%; height: 14px; border-radius: 7px; background: var(--panel); overflow: hidden; }
+#rank-fill { height: 100%; width: 0; background: var(--gold); }
+.rank-bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bg); }
+.rank-up { animation: pop 0.45s ease-out; }
+.tally-end { visibility: hidden; }
+.tally-end p { margin: 0; }
+.new-record { color: var(--gold); font-size: 1.5rem; font-weight: 800; }
+.counted .tally-end { visibility: visible; animation: pop 0.45s ease-out; }
+.counted #skip-hint { visibility: hidden; }
+@keyframes pop { 0% { transform: scale(0.6); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tally * { animation: none !important; transition: none !important; } }

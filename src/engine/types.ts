@@ -79,6 +79,10 @@ export interface DecisionRecord {
   /** Remaining decision time as a fraction of the total (0..1). */
   timeLeft: number;
   score: number;
+  /** Part of `score` earned by deciding fast. */
+  speedBonus: number;
+  /** Part of `score` earned by the optimal-call streak. */
+  streakBonus: number;
   outcomeText: string;
   lesson: string;
   deltas: Effects;

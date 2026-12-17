@@ -2,7 +2,8 @@ import './style.css';
 import { TEMPLATES } from '../data/templates';
 import { Match, MAX_DECISIONS } from '../engine/engine';
 import { seedFromString } from '../engine/rng';
-import { DECISION_TIME_MS, titleIndex } from '../engine/scoring';
+import { DECISION_TIME_MS, RANK_THRESHOLDS, titleIndex, WIN_BONUS } from '../engine/scoring';
+import { rankProgress, tallyAt, type BonusKey, type TallyParts } from './tally';
 import { detectLang, LANGUAGES, templateText, UI, type Lang, type Ui } from '../i18n';
 import { destroyedTowers, kindForOption, mapEffectFor, playMapEffect, renderMap } from './mapFx';
 import { cardArt, hoodIcon, minusIcon, plusIcon, statIcon } from './icons';
@@ -356,6 +357,27 @@ function showSummary(match: Match, daily: boolean): void {
     .map(([skill, score]) => `<li><span>${esc(t.skills[skill as Skill] ?? skill)}</span><b>${score}</b></li>`)
     .join('');
   const endReason = t.endReason[result.endReason];
+  const history = match.history;
+  const parts: TallyParts = {
+    calls: history.map((r) => r.score - r.speedBonus - r.streakBonus),
+    speed: history.reduce((sum, r) => sum + r.speedBonus, 0),
+    streak: history.reduce((sum, r) => sum + r.streakBonus, 0),
+    win: result.win ? WIN_BONUS : 0,
+  };
+  const rank = titleIndex(result.total);
+  const next = RANK_THRESHOLDS[rank + 1];
+  // Read before this match can be saved, so it is compared with earlier players only.
+  const best = leaderboardFor(daily ? 'daily' : 'free')[0]?.score;
+  const record = best !== undefined && result.total > best;
+  const squares = history
+    .map((r, i) => `<li class="${r.timedOut ? 'late' : r.optimal ? 'best' : 'other'}"><b>${parts.calls[i]}</b></li>`)
+    .join('');
+  const bonuses = (['speed', 'streak', 'win'] as const)
+    .filter((k) => parts[k] > 0)
+    .map((k) => `<li data-bonus="${k}">${t.bonus[k]} <b>+${parts[k]}</b></li>`)
+    .join('');
+  const ticks = RANK_THRESHOLDS.map((_, i) => `<i style="left:${(i / (RANK_THRESHOLDS.length - 1)) * 100}%"></i>`).join('');
+
   let initials = '';
   const updateInitials = () => {
     document.getElementById('initials-display')!.textContent = cleanInitials(initials);
@@ -369,8 +391,17 @@ function showSummary(match: Match, daily: boolean): void {
       daily,
       date: localDateKey(),
     });
+  };
+  const saveAndExit = () => {
+    save();
     showAttract();
   };
+  const replay = () => {
+    if (initials) save();
+    startMatch(daily ? seedFromString(localDateKey()) : Math.floor(Math.random() * 2 ** 31), daily);
+  };
+  let finishTally = () => {};
+  let counting = true;
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   const keys = alphabet
     .map((letter) => `<button type="button" class="letter-key" data-key="${letter}">${letter}</button>`)
@@ -379,8 +410,19 @@ function showSummary(match: Match, daily: boolean): void {
   mountScreen('summary', `
     <main class="screen summary ${result.win ? 'good' : 'bad'}">
       <h1>${result.win ? t.victory : t.defeat}</h1>
-      <p class="title-rank">${esc(t.titles[titleIndex(result.total)]!)}</p>
-      <p class="total">${result.total}<small> pts</small></p>
+      <section class="tally">
+        <p class="total" aria-label="${result.total} pts"><span id="tally-total" aria-hidden="true">0</span><small> pts</small></p>
+        <ol class="tally-calls" aria-hidden="true">${squares}</ol>
+        <ul class="tally-bonus">${bonuses}</ul>
+        <div class="rank-bar" aria-hidden="true"><div id="rank-fill"></div>${ticks}</div>
+        <p class="title-rank" id="rank-title">${esc(t.titles[0])}</p>
+        <div class="tally-end">
+          ${record ? `<p class="new-record">${t.newRecord}</p>` : ''}
+          <p class="next-rank">${next === undefined ? t.topRank : t.nextRank(next - result.total, t.titles[rank + 1]!)}</p>
+        </div>
+        <p class="keyboard-hint" id="skip-hint">${t.skipHint}</p>
+      </section>
+      <button id="again" class="big primary">${t.again}</button>
       <p>${t.callQuality}: <b>${pct(result.callQuality)}</b> ${t.bestCalls} · ${daily ? t.dailyMode : t.freeMode}</p>
       <p class="end-reason">${endReason}</p>
       <ul class="skills">${skills}</ul>
@@ -388,11 +430,16 @@ function showSummary(match: Match, daily: boolean): void {
         <h2>${t.yourInitials}</h2>
         <div id="initials-display" class="initials-display">___</div>
         <div class="letter-grid">${keys}<button type="button" class="letter-key delete-key" data-key="Backspace">${t.erase}</button></div>
-        <button id="save" class="big primary">${t.saveScore}</button>
+        <button id="save" class="big">${t.saveScore}</button>
       </section>
     </main>`, (event) => {
     const key = event.key.toUpperCase();
-    if (/^[A-Z]$/.test(key) && initials.length < 3) {
+    if (event.key === 'Enter' && counting) {
+      event.preventDefault();
+      finishTally();
+    } else if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+      return;
+    } else if (/^[A-Z]$/.test(key) && initials.length < 3) {
       event.preventDefault();
       initials += key;
       updateInitials();
@@ -402,7 +449,7 @@ function showSummary(match: Match, daily: boolean): void {
       updateInitials();
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      save();
+      saveAndExit();
     }
   });
 
@@ -414,7 +461,47 @@ function showSummary(match: Match, daily: boolean): void {
       updateInitials();
     };
   });
-  document.getElementById('save')!.onclick = save;
+  document.getElementById('save')!.onclick = saveAndExit;
+  document.getElementById('again')!.onclick = replay;
+
+  const screen = app.querySelector<HTMLElement>('.summary')!;
+  const totalText = document.getElementById('tally-total')!;
+  const fill = document.getElementById('rank-fill')!;
+  const rankTitle = document.getElementById('rank-title')!;
+  const calls = screen.querySelectorAll<HTMLElement>('.tally-calls li');
+  let shownRank = 0;
+  const paint = (ms: number) => {
+    const frame = tallyAt(parts, ms);
+    // The last frame always shows the engine total, whatever rounding happened on the way.
+    const total = frame.done ? result.total : frame.total;
+    totalText.textContent = String(total);
+    calls.forEach((li, i) => li.classList.toggle('on', i < frame.lit));
+    screen.querySelectorAll<HTMLElement>('[data-bonus]').forEach((li) =>
+      li.classList.toggle('on', frame.shown.includes(li.dataset.bonus as BonusKey)),
+    );
+    fill.style.width = `${rankProgress(total, RANK_THRESHOLDS) * 100}%`;
+    const reached = titleIndex(total);
+    if (reached !== shownRank) {
+      shownRank = reached;
+      rankTitle.textContent = t.titles[reached]!;
+      rankTitle.classList.remove('rank-up');
+      void rankTitle.offsetWidth;
+      rankTitle.classList.add('rank-up');
+    }
+    if (frame.done) {
+      counting = false;
+      clearTimers();
+      screen.classList.add('counted');
+    }
+  };
+  finishTally = () => paint(Number.POSITIVE_INFINITY);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    finishTally();
+  } else {
+    const started = performance.now();
+    timer = window.setInterval(() => paint(performance.now() - started), 40);
+    screen.querySelector<HTMLElement>('.tally')!.onclick = finishTally;
+  }
 }
 
 setLang(lang);

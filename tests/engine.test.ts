@@ -3,7 +3,7 @@ import { TEMPLATES } from '../src/data/templates';
 import { MAX_DECISIONS, Match } from '../src/engine/engine';
 import { createRng, seedFromString } from '../src/engine/rng';
 import { applyEffects, initialState, winProbability } from '../src/engine/state';
-import { baseScore, decisionScore, speedMultiplier, streakMultiplier, titleFor } from '../src/engine/scoring';
+import { baseScore, scoreParts, speedMultiplier, streakMultiplier, titleFor } from '../src/engine/scoring';
 
 function playAll(seed: number, pick: (m: Match) => 0 | 1 = () => 0): Match {
   const match = new Match(seed, TEMPLATES);
@@ -114,8 +114,8 @@ describe('scoring', () => {
   });
 
   it('rewards decision quality more than a lucky outcome', () => {
-    const goodCallFailed = decisionScore(0.65, 0.35, 0.5, 0.4, 0.5, 0);
-    const badCallSucceeded = decisionScore(0.35, 0.65, 0.5, 0.6, 0.5, 0);
+    const goodCallFailed = scoreParts(0.65, 0.35, 0.5, 0.4, 0.5, 0).score;
+    const badCallSucceeded = scoreParts(0.35, 0.65, 0.5, 0.6, 0.5, 0).score;
 
     expect(goodCallFailed).toBeGreaterThan(badCallSucceeded);
   });

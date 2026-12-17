@@ -72,6 +72,12 @@ export interface Ui {
   dailyMode: string;
   freeMode: string;
   endReason: { decisive: string; 'time-limit': string; 'call-limit': string };
+  again: string;
+  bonus: { speed: string; streak: string; win: string };
+  nextRank: (points: number, title: string) => string;
+  topRank: string;
+  newRecord: string;
+  skipHint: string;
   yourInitials: string;
   erase: string;
   saveScore: string;
